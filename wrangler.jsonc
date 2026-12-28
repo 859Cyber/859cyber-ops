@@ -24,10 +24,10 @@
 
   "vars": {
     // From Zero Trust > Settings: your team domain, e.g. "859cyber.cloudflareaccess.com"
-    "ACCESS_TEAM_DOMAIN": "REPLACE_WITH_TEAM_DOMAIN",
+    "ACCESS_TEAM_DOMAIN": "summer-band-0e3e.cloudflareaccess.com",
     // From the Access application's Overview: its Application Audience (AUD) tag.
     // Several allowed: separate with commas (the live app, and the one for preview links).
-    "ACCESS_AUD": "REPLACE_WITH_AUD_TAG",
+    "ACCESS_AUD": "81ee20920f9feffc5adfe36bb57e0e91a112971e5ffb94ccba991a7c7654679b",
     "APP_URL": "https://ops.859cyber.com",
     "MAIL_FROM": "notify@notify.859cyber.com",
     // "true" only after the email setup check in the build plan passes.
