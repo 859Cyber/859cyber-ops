@@ -17,7 +17,7 @@
     {
       "binding": "DB",
       "database_name": "ops-db",
-      "database_id": "REPLACE_WITH_DATABASE_ID",
+      "database_id": "ddc7c9e9-19c3-4d1e-b85e-0cdf7fa124ca",
       "migrations_dir": "migrations"
     }
   ],
