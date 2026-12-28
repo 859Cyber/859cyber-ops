@@ -33,11 +33,11 @@ export async function listChanges(env: Env, ws: number, f: ListFilter): Promise<
 export async function counts(env: Env, m: Member) {
   return env.DB.prepare(
     `SELECT
-       SUM(CASE WHEN (status = 'needs_approval' OR (emergency = 1 AND decided_by IS NULL AND status IN ('done','rolled_back','failed')))
-                 AND requested_by <> ?2 THEN 1 ELSE 0 END) AS mine_to_approve,
-       SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved_open,
-       SUM(CASE WHEN status = 'needs_approval' THEN 1 ELSE 0 END) AS waiting,
-       SUM(CASE WHEN status IN ('done','rolled_back','failed') AND closed_at >= strftime('%Y-%m-01T00:00:00Z','now') THEN 1 ELSE 0 END) AS closed_month
+       COALESCE(SUM(CASE WHEN (status = 'needs_approval' OR (emergency = 1 AND decided_by IS NULL AND status IN ('done','rolled_back','failed')))
+                 AND requested_by <> ?2 THEN 1 ELSE 0 END), 0) AS mine_to_approve,
+       COALESCE(SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END), 0) AS approved_open,
+       COALESCE(SUM(CASE WHEN status = 'needs_approval' THEN 1 ELSE 0 END), 0) AS waiting,
+       COALESCE(SUM(CASE WHEN status IN ('done','rolled_back','failed') AND closed_at >= strftime('%Y-%m-01T00:00:00Z','now') THEN 1 ELSE 0 END), 0) AS closed_month
      FROM changes WHERE workspace_id = ?1`,
   ).bind(m.workspace_id, m.id).first<{ mine_to_approve: number; approved_open: number; waiting: number; closed_month: number }>();
 }
