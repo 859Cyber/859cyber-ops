@@ -31,9 +31,9 @@
     "APP_URL": "https://ops.859cyber.com",
     "MAIL_FROM": "notify@notify.859cyber.com",
     // "true" only after the email setup check in the build plan passes.
-    "MAIL_ENABLED": "false"
+    "MAIL_ENABLED": "true"
   }
 
   // Step 8 (email): uncomment once the notify.859cyber.com sending domain is active.
-  // ,"send_email": [{ "name": "EMAIL" }]
+  ,"send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["notify@notify.859cyber.com"] }]
 }
