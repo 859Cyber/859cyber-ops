@@ -35,24 +35,48 @@ Open http://localhost:8787. Locally you're signed in as `DEV_USER`. To test the 
 `http://localhost:8787/dev/as?email=<the other person's email>` to act as them, and
 `/dev/as?email=<yours>` to switch back. This only works on localhost with `.dev.vars`, which is never deployed.
 
-## First setup (once)
+## How it's set up (done Dec 28, 2026)
 
-1. **Database:** `npx wrangler d1 create ops-db`, then put the `database_id` it prints into `wrangler.jsonc`.
-2. **Tables:** `npm run db:remote`, then `npx wrangler d1 execute ops-db --remote --file scripts/seed.sql`.
-3. **Connect the repo** in Cloudflare (Workers & Pages → Create → Import a repository), the same way as the website. Build command: blank. Deploy command: `npx wrangler deploy`. Add the build variable `NODE_VERSION` = `22` on both the Production and Previews Base tabs.
-4. **Access:** Zero Trust → Access → Applications → Add → Self-hosted. Domain `ops.859cyber.com`. Policy: Allow, emails = your two addresses, and require MFA. Copy the **Application Audience (AUD) tag**.
-5. **Preview links behind Access:** Workers & Pages → 859cyber-ops → Settings → Domains & Routes → turn on **Cloudflare Access** for preview URLs. Copy that application's AUD tag too.
-6. **Fill in** `ACCESS_TEAM_DOMAIN` (Zero Trust → Settings → Custom Pages shows `<team>.cloudflareaccess.com`) and `ACCESS_AUD` (both tags, comma separated) in `wrangler.jsonc`, through a PR.
-7. **Check:** a private browser window on https://ops.859cyber.com gets the Cloudflare sign-in; only your two emails get in; the app shows your name.
+Kept here so it can be rebuilt or handed over. Nothing below needs doing again.
 
-## Email (after the sender check)
+1. **Database:** `npx wrangler d1 create ops-db` (East US). Its `database_id` is in `wrangler.jsonc`.
+2. **Tables and members:** `npm run db:remote`, then `npx wrangler d1 execute ops-db --remote --file scripts/seed.sql`.
+3. **Builds:** Workers & Pages → Import a repository → `859cyber-ops`. Build command blank, deploy command `npx wrangler deploy`, `NODE_VERSION` = `22`. The Cloudflare GitHub app needed access to this repo added first.
+4. **Access app "ChangeControl"** (Zero Trust → Access controls → Applications → Self-hosted and private):
+   - Destination `ops.859cyber.com`, session 24 hours.
+   - Policy **Founders**: Allow, Include → Emails → the two founder addresses.
+   - Login method: **One-time PIN only** (Identity tab, "Accept all identity providers" off).
+   - MFA: **Customize** → authenticator app or biometrics, 24 hours. Turned on at Access controls → Access settings first; each person enrolls in the App Launcher (`https://summer-band-0e3e.cloudflareaccess.com`) → Account.
+5. **App settings** in `wrangler.jsonc`: `ACCESS_TEAM_DOMAIN` (the team domain above) and `ACCESS_AUD` (the app's Application Audience tag).
+6. **Preview URLs** are not behind Access yet. They run the same code, which refuses anyone without a valid Access sign-in. If we start using previews, turn on Access for them and add that AUD tag to `ACCESS_AUD`, comma separated.
 
-1. Confirm that onboarding `notify.859cyber.com` as a sending domain in Cloudflare Email Service does **not** turn on Email Routing for `859cyber.com` or change its MX records. Proton mail must not be touched. If it would, stop.
-2. Onboard `notify.859cyber.com`, add the DNS records it asks for (on the subdomain only), and verify both founders' addresses as destination addresses.
-3. In `wrangler.jsonc`: uncomment the `send_email` binding and set `MAIL_ENABLED` to `"true"`. Deploy through a PR.
-4. **Check:** Lane requests a test change, Matt gets the email, and the email names only the ID, risk and date.
+## Email
 
-Every send is recorded in the `notifications` table. Failures show a warning on the dashboard.
+- Sending domain `notify.859cyber.com` (Compute → Email Service → Email Sending). Its records are all on the subdomain (`cf-bounce.notify…`, `_dmarc.notify…`). **Email Routing is not used**, so the root domain's mail records are untouched.
+- On the free plan the app can only email **verified destination addresses** (Email Routing → Destination Addresses). Both founders are verified. A new member must be verified there too, or their emails fail.
+- The binding only allows sending as `notify@notify.859cyber.com`.
+- Emails carry who, the change ID, risk, planned date and a link. Never change details.
+- Every send is recorded in the `notifications` table. Failures show a warning on the dashboard.
+
+## Adding a member
+
+1. Add their email to the **Founders** policy (or a new policy) in the Access app.
+2. Add a row to `members` (edit your local `scripts/seed.sql` pattern, or run an `INSERT` with `wrangler d1 execute ops-db --remote`).
+3. Verify their address under Email Routing → Destination Addresses.
+4. They enroll an authenticator in the App Launcher before their first sign-in.
+
+## Changing the app
+
+`main` is protected: every change goes through a pull request that the other founder approves.
+
+```powershell
+git checkout -b short-name
+# make the change, then
+git commit -am "What changed"
+git push -u origin short-name
+```
+
+Open the PR on GitHub, get the approval, merge, then `git checkout main; git pull`.
 
 ## Rules (enforced in code and in the database)
 
