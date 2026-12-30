@@ -69,3 +69,4 @@ dd{margin:5px 0 0;white-space:pre-line;overflow-wrap:anywhere}
 .note{color:var(--soft);white-space:pre-line;overflow-wrap:anywhere}
 @media (max-width:640px){.top,.wrap{padding-left:16px;padding-right:16px}.facts{grid-template-columns:1fr}h1{font-size:26px}}
 .form label>.muted,.stack label>.muted{font-weight:400;font-size:13px;margin-top:-4px}
+@supports (padding:max(0px)){.top{padding-top:max(16px,env(safe-area-inset-top))}.wrap{padding-bottom:max(32px,env(safe-area-inset-bottom))}}
