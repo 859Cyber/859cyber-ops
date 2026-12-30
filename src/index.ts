@@ -12,7 +12,7 @@ import { detailPage, formPage, listPage, messagePage } from './views';
 
 const SECURITY_HEADERS: Record<string, string> = {
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
@@ -21,6 +21,12 @@ const SECURITY_HEADERS: Record<string, string> = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cache-Control': 'no-store',
 };
+
+/** Files in public/ that are served as they are. Nothing in them is private. */
+const STATIC_FILES = new Set([
+  '/app.css', '/app.js', '/favicon.svg', '/manifest.webmanifest', '/sw.js',
+  '/icons/icon-180.png', '/icons/icon-192.png', '/icons/icon-512.png',
+]);
 
 function withHeaders(res: Response): Response {
   const out = new Response(res.body, res);
@@ -70,7 +76,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
 
   // Static files (the stylesheet). Still behind Access, which covers the whole hostname.
-  if (req.method === 'GET' && (url.pathname === '/app.css' || url.pathname === '/favicon.svg')) {
+  if (req.method === 'GET' && STATIC_FILES.has(url.pathname)) {
     return env.ASSETS.fetch(req);
   }
 
