@@ -14,11 +14,13 @@ A private change-approval app for 859Cyber: request a change, the other founder 
 | `src/auth.ts` | Checks the Cloudflare Access sign-in on every request |
 | `src/rules.ts` | Who may approve, send back, reject, resubmit and close |
 | `src/views.ts`, `src/html.ts` | The pages |
-| `src/email.ts` | Notification emails (off until `MAIL_ENABLED` is `"true"`) |
+| `src/email.ts` | Notifications: email (off unless `MAIL_ENABLED` is `"true"`) and phone alerts |
+| `src/webpush.ts` | Phone alerts: encryption and signing for Web Push |
 | `migrations/` | Database schema. History edits and deletes are refused by the database itself |
 | `public/` | Stylesheet and icon |
 | `scripts/seed.example.sql` | Template for adding the workspace and its members |
 | `scripts/test-auth.mjs` | Self-test for the Access token check |
+| `scripts/make-push-key.mjs` | Makes the phone-alert signing key (run once) |
 
 ## Run it on your PC
 
@@ -58,12 +60,22 @@ Kept here so it can be rebuilt or handed over. Nothing below needs doing again.
 - Emails carry who, the change ID, risk, planned date and a link. Never change details.
 - Every send is recorded in the `notifications` table. Failures show a warning on the dashboard.
 
+## Phone alerts
+
+- Install: in Safari on iPhone, open ops.859cyber.com, Share → Add to Home Screen. Open it from the icon, then **Alerts** (top bar) → **Turn on alerts on this device**.
+- Alerts go out at the same moments as the emails, with the same minimal content. Tapping one opens that change. Email stays on as the backup.
+- The service worker caches nothing, so no change details are stored on the phone.
+- Signing key: the Worker secret `VAPID_PRIVATE_JWK`, made once with `node scripts/make-push-key.mjs | npx wrangler secret put VAPID_PRIVATE_JWK`. It is never in the repo. Making a new one means every phone turns alerts on again.
+- Devices are in the `push_subscriptions` table. Dead ones are removed automatically when Apple says they are gone. Each person can remove theirs on the Alerts page.
+- The Worker only sends to Apple, Google, Mozilla and Microsoft push services.
+
 ## Adding a member
 
 1. Add their email to the **Founders** policy (or a new policy) in the Access app.
 2. Add a row to `members` (edit your local `scripts/seed.sql` pattern, or run an `INSERT` with `wrangler d1 execute ops-db --remote`).
 3. Verify their address under Email Routing → Destination Addresses.
 4. They enroll an authenticator in the App Launcher before their first sign-in.
+5. Optional: they turn on phone alerts from the Alerts page.
 
 ## Changing the app
 

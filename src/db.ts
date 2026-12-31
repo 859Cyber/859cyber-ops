@@ -44,7 +44,7 @@ export async function counts(env: Env, m: Member) {
 
 export async function recentEmailFailures(env: Env, ws: number): Promise<number> {
   const row = await env.DB.prepare(
-    `SELECT COUNT(*) AS n FROM notifications WHERE workspace_id = ?1 AND status = 'failed'
+    `SELECT COUNT(*) AS n FROM notifications WHERE workspace_id = ?1 AND status = 'failed' AND channel = 'email'
        AND created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days')`,
   ).bind(ws).first<{ n: number }>();
   return row?.n ?? 0;
@@ -76,4 +76,31 @@ export async function memberById(env: Env, ws: number, id: number): Promise<Memb
   return env.DB.prepare(
     `SELECT id, workspace_id, email, display_name, role, '' AS workspace_name FROM members WHERE workspace_id = ?1 AND id = ?2`,
   ).bind(ws, id).first<Member>();
+}
+
+// ---- Phone alerts ----
+
+export interface DeviceRow { id: number; label: string; created_at: string; last_success_at: string | null; failures: number }
+
+export async function myDevices(env: Env, m: Member): Promise<DeviceRow[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT id, label, created_at, last_success_at, failures FROM push_subscriptions
+      WHERE workspace_id = ?1 AND member_id = ?2 ORDER BY id`,
+  ).bind(m.workspace_id, m.id).all<DeviceRow>();
+  return results;
+}
+
+export async function devicesFor(env: Env, ws: number, memberId: number) {
+  const { results } = await env.DB.prepare(
+    `SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE workspace_id = ?1 AND member_id = ?2`,
+  ).bind(ws, memberId).all<{ id: number; endpoint: string; p256dh: string; auth: string }>();
+  return results;
+}
+
+export async function recentPushFailures(env: Env, m: Member): Promise<number> {
+  const row = await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM notifications WHERE workspace_id = ?1 AND to_member = ?2 AND channel = 'push' AND status = 'failed'
+       AND created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days')`,
+  ).bind(m.workspace_id, m.id).first<{ n: number }>();
+  return row?.n ?? 0;
 }

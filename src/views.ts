@@ -1,3 +1,4 @@
+import type { DeviceRow } from './db';
 import { AREAS, type Change, type HistoryRow, type Member } from './types';
 import { STATUS_LABEL, needsAfterApproval, refuse } from './rules';
 import { changeId, day, esc, isoToEastern, linkList, when } from './html';
@@ -47,6 +48,13 @@ ${opts.emailFailures ? `<p class="warn" role="alert">${opts.emailFailures} notif
   <button class="btn">Filter</button>
   <a class="btn" href="/export.csv?${esc(qs)}">Download CSV</a>
 </form>
+<ul class="list-cards">${opts.rows.map((c) => `
+  <li><a href="/changes/${c.number}">
+    <span class="lc-top"><span class="mono muted">${changeId(c.number)}</span>${statusPill(c)}</span>
+    <b class="lc-title">${esc(c.title)}</b>
+    <span class="lc-meta"><span class="risk-${c.risk}">${RISK_LABEL[c.risk]} risk</span> · ${esc(c.area)}${c.planned_at ? ` · ${day(c.planned_at)}` : ''}${c.emergency ? ' · <span class="risk-high">Emergency</span>' : ''}</span>
+  </a></li>`).join('') || '<li class="muted lc-empty">No changes yet.</li>'}
+</ul>
 <div class="table-box"><table>
   <thead><tr><th>ID</th><th>Change</th><th>Area</th><th>Risk</th><th>Status</th><th>Planned</th><th>Requested · Decided</th></tr></thead>
   <tbody>${rows || '<tr><td colspan="7" class="muted">No changes yet.</td></tr>'}</tbody>
@@ -139,4 +147,40 @@ export function detailPage(opts: { me: Member; c: Change; hist: HistoryRow[] }):
 
 export function messagePage(title: string, text: string): string {
   return `<div class="head"><div><h1>${esc(title)}</h1><p class="muted">${esc(text)}</p><p><a href="/">Back to changes</a></p></div></div>`;
+}
+
+export function settingsPage(opts: {
+  me: Member; devices: DeviceRow[]; publicKey: string | null; pushFailures: number;
+}): string {
+  const list = opts.devices.map((d) => `
+    <li class="device">
+      <div><b>${esc(d.label)}</b>
+        <span class="muted small">Added ${esc(day(d.created_at))}${d.last_success_at ? ` · last alert ${esc(day(d.last_success_at))}` : ''}${d.failures ? ` · <span class="risk-high">${d.failures} failed</span>` : ''}</span></div>
+      <form method="post" action="/settings/devices/${d.id}/remove"><button class="btn">Remove</button></form>
+    </li>`).join('');
+  return `
+<div class="head"><div><p class="eyebrow">Settings</p><h1>Notifications</h1>
+<p class="muted">Alerts say who, the change ID, risk and date. Never the details: sign in to see those.</p></div></div>
+${opts.pushFailures ? `<p class="warn" role="alert">${opts.pushFailures} phone alert${opts.pushFailures > 1 ? 's' : ''} to you failed in the last 7 days. Remove the device and turn alerts on again.</p>` : ''}
+<section class="panel stack">
+  <h2>Email</h2>
+  <p class="note">On. You get an email when a change needs your approval, when an emergency change needs approving after the fact, and when someone decides on your change. Email is the backup, so it stays on.</p>
+</section>
+<section class="panel stack">
+  <h2>Phone alerts</h2>
+  ${opts.publicKey ? `
+  <div id="push" data-key="${esc(opts.publicKey)}" class="stack">
+    <p class="note" id="push-status">Checking this device…</p>
+    <div class="actions">
+      <button type="button" class="btn btn-primary" id="push-on" hidden>Turn on alerts on this device</button>
+    </div>
+  </div>` : '<p class="warn">Phone alerts are not set up yet (the push key is missing).</p>'}
+  ${opts.devices.length ? `<ul class="devices">${list}</ul>
+  <form method="post" action="/settings/test-push"><button class="btn">Send a test alert to my devices</button></form>`
+  : '<p class="muted">No devices yet.</p>'}
+  <details class="muted small"><summary>On iPhone</summary>
+    <p>Open ChangeControl in Safari, tap Share, then Add to Home Screen. Open it from the Home Screen icon and turn alerts on here.
+    To stop alerts, remove the device here, or turn them off in iPhone Settings → Notifications → ChangeControl.</p>
+  </details>
+</section>`;
 }

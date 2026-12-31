@@ -4,11 +4,12 @@
 import type { Change, Env, Member } from './types';
 import { AREAS } from './types';
 import { currentMember } from './auth';
-import { addHistory, counts, getChange, history, listChanges, memberById, otherMembers, recentEmailFailures } from './db';
+import { addHistory, counts, getChange, history, listChanges, memberById, myDevices, otherMembers, recentEmailFailures, recentPushFailures } from './db';
 import { changeId, easternToIso, layout } from './html';
-import { notify } from './email';
+import { notify, pushTo } from './email';
+import { allowedEndpoint, vapidKeys } from './webpush';
 import { refuse, STATUS_LABEL, type Action } from './rules';
-import { detailPage, formPage, listPage, messagePage } from './views';
+import { detailPage, formPage, listPage, messagePage, settingsPage } from './views';
 
 const SECURITY_HEADERS: Record<string, string> = {
   'Content-Security-Policy':
@@ -27,6 +28,16 @@ const STATIC_FILES = new Set([
   '/app.css', '/app.js', '/favicon.svg', '/manifest.webmanifest', '/sw.js',
   '/icons/icon-180.png', '/icons/icon-192.png', '/icons/icon-512.png',
 ]);
+
+/** A plain name for a device, from its browser. Only used as a label. */
+function deviceLabel(ua: string): string {
+  if (/iPhone/.test(ua)) return 'iPhone';
+  if (/iPad/.test(ua)) return 'iPad';
+  if (/Android/.test(ua)) return 'Android phone';
+  if (/Macintosh/.test(ua)) return 'Mac';
+  if (/Windows/.test(ua)) return 'Windows PC';
+  return 'Device';
+}
 
 function withHeaders(res: Response): Response {
   const out = new Response(res.body, res);
@@ -111,6 +122,47 @@ async function route(req: Request, env: Env): Promise<Response> {
     return new Response([head.map(cell).join(','), ...lines].join('\r\n') + '\r\n', {
       headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="changes.csv"' },
     });
+  }
+
+  // ---- Notification settings and phone alerts ----
+
+  if (req.method === 'GET' && url.pathname === '/settings') {
+    let publicKey: string | null = null;
+    try { publicKey = (await vapidKeys(env))?.publicKey ?? null; } catch (e) { console.error('push key', (e as Error).message); }
+    const [devices, pushFailures] = await Promise.all([myDevices(env, me), recentPushFailures(env, me)]);
+    return page(me, 'Notifications', settingsPage({ me, devices, publicKey, pushFailures }), 200, url.searchParams.get('msg') ?? undefined);
+  }
+
+  if (req.method === 'POST' && url.pathname === '/push/subscribe') {
+    if (!(req.headers.get('Content-Type') ?? '').startsWith('application/json')) return html('Bad request', 400);
+    let body: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
+    try { body = await req.json(); } catch { return html('Bad request', 400); }
+    const endpoint = typeof body.endpoint === 'string' ? body.endpoint : '';
+    const p256dh = typeof body.keys?.p256dh === 'string' ? body.keys.p256dh : '';
+    const auth = typeof body.keys?.auth === 'string' ? body.keys.auth : '';
+    const b64 = /^[A-Za-z0-9_-]+$/;
+    if (endpoint.length > 1000 || !allowedEndpoint(endpoint) || !b64.test(p256dh) || p256dh.length > 100 || !b64.test(auth) || auth.length > 40) {
+      return html('Bad request', 400);
+    }
+    const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM push_subscriptions WHERE workspace_id = ?1 AND member_id = ?2`).bind(ws, me.id).first<{ n: number }>();
+    if ((n?.n ?? 0) >= 5) return html('Too many devices. Remove one first.', 409);
+    await env.DB.prepare(
+      `INSERT INTO push_subscriptions (workspace_id, member_id, endpoint, p256dh, auth, label) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+       ON CONFLICT(endpoint) DO UPDATE SET workspace_id = ?1, member_id = ?2, p256dh = ?4, auth = ?5, label = ?6, failures = 0`,
+    ).bind(ws, me.id, endpoint, p256dh, auth, deviceLabel(req.headers.get('User-Agent') ?? '')).run();
+    return new Response(null, { status: 204 });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/settings/test-push') {
+    const r = await pushTo(env, ws, me.id, { title: 'ChangeControl test alert', body: 'Phone alerts are working.', url: '/settings', tag: 'test' }, true, null, 'test');
+    const msg = !r.devices ? 'No devices to send to.' : r.failed ? `Sent to ${r.sent} of ${r.devices} devices. ${r.failed} failed.` : `Test alert sent to ${r.sent} device${r.sent > 1 ? 's' : ''}.`;
+    return redirect(`/settings?msg=${encodeURIComponent(msg)}`);
+  }
+
+  const rm = url.pathname.match(/^\/settings\/devices\/(\d{1,9})\/remove$/);
+  if (req.method === 'POST' && rm) {
+    await env.DB.prepare(`DELETE FROM push_subscriptions WHERE id = ?1 AND workspace_id = ?2 AND member_id = ?3`).bind(Number(rm[1]), ws, me.id).run();
+    return redirect(`/settings?msg=${encodeURIComponent('Device removed. It will not get alerts.')}`);
   }
 
   if (req.method === 'GET' && url.pathname === '/changes/new') {

@@ -7,6 +7,7 @@ export interface Env {
   APP_URL: string;
   MAIL_FROM: string;
   MAIL_ENABLED: string;
+  VAPID_PRIVATE_JWK?: string; // secret: the phone-alert signing key (scripts/make-push-key.mjs)
   DEV_USER?: string; // .dev.vars only, never deployed
 }
 
