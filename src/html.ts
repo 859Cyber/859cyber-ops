@@ -45,7 +45,7 @@ export function layout(opts: { title: string; who: string; workspace: string; bo
 <body>
 <header class="top">
   <a class="brand" href="/">Change<span>Control</span> <small>BY 859CYBER</small></a>
-  <div class="who">Workspace: <strong>${esc(opts.workspace)}</strong> · ${esc(opts.who)}</div>
+  <div class="who">Workspace: <strong>${esc(opts.workspace)}</strong> · ${esc(opts.who)} · <a href="/settings">Alerts</a></div>
 </header>
 <main class="wrap">
 ${opts.flash ? `<p class="flash" role="status">${esc(opts.flash)}</p>` : ''}

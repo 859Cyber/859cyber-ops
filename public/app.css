@@ -70,3 +70,25 @@ dd{margin:5px 0 0;white-space:pre-line;overflow-wrap:anywhere}
 @media (max-width:640px){.top,.wrap{padding-left:16px;padding-right:16px}.facts{grid-template-columns:1fr}h1{font-size:26px}}
 .form label>.muted,.stack label>.muted{font-weight:400;font-size:13px;margin-top:-4px}
 @supports (padding:max(0px)){.top{padding-top:max(16px,env(safe-area-inset-top))}.wrap{padding-bottom:max(32px,env(safe-area-inset-bottom))}}
+.list-cards{display:none;list-style:none;margin:0;padding:0;flex-direction:column;gap:10px}
+.list-cards a{display:flex;flex-direction:column;gap:6px;padding:14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--text)}
+.list-cards a:hover{text-decoration:none;border-color:var(--cyan)}
+.lc-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.lc-title{font-weight:600;overflow-wrap:anywhere}.lc-meta{font-size:13px;color:var(--soft)}
+.lc-empty{padding:14px 16px}
+.devices{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.device{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line2);border-radius:10px}
+.device div{display:flex;flex-direction:column}
+details summary{cursor:pointer;min-height:32px}
+@media (max-width:640px){
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .card{padding:12px 14px}.card b{font-size:26px}
+  .table-box{display:none}.list-cards{display:flex}
+  .head .btn-primary{width:100%}
+  .filters .btn{flex:1 1 auto}
+}
+[hidden]{display:none!important}
+.panel.stack>h2{margin:0}
+@media (max-width:640px){.filters label{flex:1 1 40%}.filters .grow{flex:1 1 100%}}
+.panel.stack>p,.panel.stack .stack>p{margin:0}
+.actions:has(>[hidden]:only-child){display:none}
